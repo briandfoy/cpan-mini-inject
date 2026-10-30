@@ -72,4 +72,8 @@ t/local/WRITEREPO/modulelist
 ^t/local/MYCPAN
 ^t/local/mymodules/App-runscript-v1.0.0_02/
 
-.downstream.json
+^\.downstream\.json
+^AGENTS\.md
+^CLAUDE\.md
+^\.claude
+^cpan_tester_reports/
