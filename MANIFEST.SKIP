@@ -77,3 +77,4 @@ t/local/WRITEREPO/modulelist
 ^CLAUDE\.md
 ^\.claude
 ^cpan_tester_reports/
+^plans/
