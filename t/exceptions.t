@@ -131,6 +131,7 @@ HERE
 	subtest 'read-only repo' => sub {
 		SKIP: {
 			skip 'this system does not do file modes', 3 unless has_modes();
+			skip 'User is superuser and can always write', 3 if $< == 0;
 			my $tmp_config_file = catfile $temp_dir, 'bad_config';
 
 			my $repo_dir = catfile $temp_dir, 'read-only-injects';
