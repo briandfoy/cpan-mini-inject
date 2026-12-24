@@ -265,6 +265,9 @@ Output a help message and exit.
 
 Inject the local distributions into the local repository.
 
+It's best to update the MiniCPAN before you inject into it. C<--update>
+does both: it mirrors from the remote, then injects.
+
 =over 4
 
 =item C<-v>, C<--verbose>
