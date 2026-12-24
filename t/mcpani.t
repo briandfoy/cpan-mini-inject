@@ -125,4 +125,29 @@ subtest 'missing --config file' => sub {
 	ok ! has_dist( $config->{repository} ), 'it did not use another config';
 	};
 
+subtest 'missing repository' => sub {
+	my $missing = catfile $ENV{HOME}, 'missing';
+	my @remote  = qw(--remote http://localhost:1/);
+
+	foreach my $command ( qw(--inject --update) ) {
+		my $config = new_config();
+		local $ENV{MCPANI_CONFIG} = $config->{file};
+
+		my( $exit, $output ) = mcpani( $command, @remote, '--repository', $missing );
+		isnt $exit, 0, "$command fails";
+		like $output, qr/cannot read repository <\Q$missing\E>/, 'the error says why';
+		unlike $output, qr/unable to contact/, 'it stops before it tries the remote';
+		ok ! -e catfile( $config->{local}, 'modules' ), 'it does not change the MiniCPAN';
+		}
+
+	my $config     = new_config();
+	my $bad_config = write_config( local => $config->{local}, repository => $missing );
+	my( $exit, $output ) = mcpani( '--inject', '--config', $bad_config );
+	isnt $exit, 0, '--inject fails for a missing repository in the config';
+	like $output, qr/cannot read repository <\Q$missing\E>/, 'the error says why';
+
+	( $exit, $output ) = mcpani( '--update', @remote, '--config', $config->{file} );
+	like $output, qr/unable to contact/, '--update tries the remote if the repository is there';
+	};
+
 done_testing();

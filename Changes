@@ -15,6 +15,9 @@ Revision history for CPAN-Mini-Inject
 	* injecting now warns about a distribution that is missing from the
 	repository and skips it. Previously it died before it updated the
 	index. (#10)
+	* `mcpani --inject` and `mcpani --update` now stop if they can't read the
+	repository. Previously they injected nothing and didn't say so, and an
+	update could drop your modules from the MiniCPAN.
 	* document how to repair a MiniCPAN, and recommend updating before
 	injecting
 	* `make clean` now only removes distribution directories and archives

@@ -71,9 +71,20 @@ sub remove {
   }
 }
 
+# Without its repository, inject would do nothing, and update would drop
+# the modules that were injected before.
+sub check_repository {
+  my $repository = shift->config->get( 'repository' );
+  return unless defined $repository;
+
+  opendir my $dh, $repository
+    or die "$0: cannot read repository <$repository>: $!\n";
+}
+
 sub update {
   my $mcpi = shift;
 
+  check_repository( $mcpi );
   mirror( $mcpi );
   inject( $mcpi );
 }
@@ -93,6 +104,7 @@ sub mirror {
 sub inject {
   my $mcpi = shift;
 
+  check_repository( $mcpi );
   print "Injecting modules from $mcpi->{config}{repository}\n"
    if ( $options{verbose} );
   $mcpi->inject( $options{verbose} );
