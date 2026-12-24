@@ -278,6 +278,30 @@ subtest 'index timestamps' => sub {
 	is( ( stat $_ )[9], $time + 1, "$_ is one second newer" ) for @files;
 	};
 
+subtest 'missing distribution' => sub {
+	my $repository = File::Temp::tempdir(CLEANUP=>1);
+	my $tmp_config_file = write_config(
+		local      => File::Temp::tempdir(CLEANUP=>1),
+		repository => $repository,
+		);
+	my $mcpi = $class->new->loadcfg( $tmp_config_file )->parsecfg;
+
+	my $missing = 'Dist-Metadata-Test-MetaFile-2.2.tar.gz';
+	$mcpi->add( authorid => 'RWSTAUNER', file => catfile( $t_local, 'mymodules', $missing ) );
+	$mcpi->add( module => 'CPAN::Mini', version => '0.17', authorid => 'RJBS', file => catfile( $t_local, 'mymodules', 'CPAN-Mini-0.17.tar.gz' ) );
+	ok unlink( catfile( $repository, qw(authors id R RW RWSTAUNER), $missing ) ), 'removed a distribution';
+	my @modulelist = @{ $mcpi->{modulelist} };
+
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	ok eval { $mcpi->inject }, 'inject finishes' or diag $@;
+	is scalar( grep { /\Q$missing\E> does not exist/ } @warnings ), 2, 'warned about both of its modules';
+
+	my @packages = map { (split)[0] } @{ $mcpi->_readpkgs };
+	is_deeply \@packages, ['CPAN::Mini'], 'only the other module is in the index';
+	is_deeply $mcpi->{modulelist}, \@modulelist, 'modulelist is unchanged';
+	};
+
 subtest 'empty local' => sub {
 	my $dist_sources = catfile $t_local, 'mymodules';
 	ok -d $dist_sources, 'Dist sources directory exists';

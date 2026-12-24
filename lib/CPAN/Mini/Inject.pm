@@ -459,6 +459,9 @@ Insert modules from the repository into the local CPAN::Mini mirror. inject
 copies each module into the appropriate directory in the CPAN::Mini mirror
 and updates the CHECKSUMS file.
 
+If a distribution file is missing from the repository, C<inject> warns and
+skips its modules.
+
 Passing a value to C<inject> enables verbose mode, which lists each module
 as it's injected.
 
@@ -475,9 +478,20 @@ sub inject {
 
   my %updatedir;
   my %already_injected;
+  my @present;
   my %report;
   for my $modline ( @{ $self->{modulelist} } ) {
     my ( $module, $version, $file ) = split( /\s+/, $modline );
+
+    # an old distribution may be gone while the modulelist still has
+    # modules that later versions of it dropped (GitHub #10)
+    my $source
+     = $self->config->get( 'repository' ) . '/authors/id/' . $file;
+    unless ( -e $source ) {
+      carp sprintf "$0: <%s> does not exist; not injecting <%s>\n", $source, $module;
+      next;
+    }
+    push @present, $modline;
 
     my $target = $self->config->get( 'local' ) . '/authors/id/' . $file;
 
@@ -485,9 +499,6 @@ sub inject {
     # needed for report
     push @{ $report{$target} }, $module;
     next if $already_injected{$module}++;
-
-    my $source
-     = $self->config->get( 'repository' ) . '/authors/id/' . $file;
 
     $updatedir{ dirname( $file ) } = 1;
 
@@ -520,6 +531,7 @@ sub inject {
     $self->_updperms( catfile($authdir, 'CHECKSUMS') );
   }
 
+  local $self->{modulelist} = \@present;
   $self->updpackages;
   $self->updauthors;
 
