@@ -762,7 +762,9 @@ sub _writepkgs {
   $gzwrite->gzclose;
 
   my $dest = catfile( $dir, _packages_file() );
+  my $mtime = ( stat $dest )[9];
   copy( $temp_filename, $dest ) or croak "$0: copying $dest failed: $!";
+  _restore_mtime( $dest, $mtime );
 }
 
 sub _readauthors {
@@ -807,6 +809,7 @@ sub _writeauthors {
   	'01mailrc.txt.gz'
   );
 
+  my $mtime = ( stat $file )[9];
   my $gzwrite = gzopen( $file, 'wb' )
     or croak sprintf
     "$0: cannot open local <%s> authors/01mailrc.txt.gz for writing: %s",
@@ -815,6 +818,15 @@ sub _writeauthors {
   $gzwrite->gzwrite( "$_\n" ) for ( sort @$authors );
 
   $gzwrite->gzclose;
+  _restore_mtime( $file, $mtime );
+}
+
+# A new timestamp would hide remote changes from the next update_mirror,
+# but the same one would hide injected modules from clients. Add a second.
+sub _restore_mtime {
+  my ( $file, $mtime ) = @_;
+  return unless defined $mtime;
+  utime $mtime + 1, $mtime + 1, $file;
 }
 
 sub _fmtdate {

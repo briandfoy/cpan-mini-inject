@@ -261,6 +261,23 @@ subtest 'mailrc updated' => sub {
 		}
 	};
 
+subtest 'index timestamps' => sub {
+	my $tmp_config_file = write_config(
+		local      => $temp_dir,
+		repository => catfile( $temp_dir, 'injects' ),
+		);
+	my @files = (
+		catfile( $temp_dir, 'modules', '02packages.details.txt.gz' ),
+		catfile( $temp_dir, 'authors', '01mailrc.txt.gz' ),
+		);
+
+	my $time = time - 3600;
+	is utime( $time, $time, @files ), 2, 'set old timestamps';
+
+	ok $class->new->loadcfg( $tmp_config_file )->parsecfg->inject, 'inject again';
+	is( ( stat $_ )[9], $time + 1, "$_ is one second newer" ) for @files;
+	};
+
 subtest 'empty local' => sub {
 	my $dist_sources = catfile $t_local, 'mymodules';
 	ok -d $dist_sources, 'Dist sources directory exists';
