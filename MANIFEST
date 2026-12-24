@@ -1,5 +1,6 @@
 bin/mcpani
 Changes
+INSTALL.SKIP
 lib/CPAN/Mini/Inject.pm
 lib/CPAN/Mini/Inject/Config.pm
 Makefile.PL
