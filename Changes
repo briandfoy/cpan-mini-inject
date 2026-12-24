@@ -1,5 +1,25 @@
 Revision history for CPAN-Mini-Inject
 
+1.013 2026-12-24T16:18:29Z
+	* new `mcpani --remove` command, and `remove` method, to take a
+	distribution out of the repository. Its modules go back to the highest
+	version that is still in the repository. (#8)
+	* new --repository and --config options for mcpani, to override the
+	repository in the config file or use another config file (#15)
+	* --local now works with every mcpani command. Previously --update
+	mirrored into that directory but injected into the MiniCPAN from the
+	config file.
+	* injecting no longer stops the next update from getting new
+	distributions from the remote. The index files used to get the current
+	time, so they looked newer than the ones on the remote. (#5)
+	* injecting now warns about a distribution that is missing from the
+	repository and skips it. Previously it died before it updated the
+	index. (#10)
+	* document how to repair a MiniCPAN, and recommend updating before
+	injecting
+	* `make clean` now only removes distribution directories and archives
+	that have a version number
+
 1.012 2025-04-03T04:07:45Z
 	* fix a documentation nit with add() (GitHub #21)
 
