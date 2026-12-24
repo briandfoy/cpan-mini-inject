@@ -111,6 +111,8 @@ GetOptions(
   'v|verbose' => \$options{verbose},
   'l|local=s' => \$options{local},
   'r|remote=s'   => \$options{remote},
+  'config=s'     => \$options{cfg},
+  'repository=s' => \$options{repository},
   'p|passive'    => \$ENV{FTP_PASSIVE},
   'add'          => sub { setsub( 'add', \&add ) },
   'remove'       => sub { setsub( 'remove', \&remove ) },
@@ -132,6 +134,11 @@ unless ( defined( $options{action} ) && chkactions() ) {
 }
 
 my $mcpi = CPAN::Mini::Inject->new->loadcfg( $options{cfg} )->parsecfg;
+
+# the command line wins over the config file
+for my $name ( qw(local repository) ) {
+  $mcpi->config->set( $name => $options{$name} ) if defined $options{$name};
+}
 
 $CPAN::Checksums::SIGNING_KEY = $options{'signing_key'}
     if ($options{'signing_key'});
@@ -171,6 +178,8 @@ Options:
     -l, --local         local location for CPAN::Mini Mirror
     -r, --remote        CPAN mirror to mirror from
     -p, --passive       Enable passive ftp for mirroring.
+        --config        configuration file to use
+        --repository    location of your own distributions
     -v, --verbose       verbose output
     -V, --version       Version information.
         --signing-key   See CPAN::Checksums $SIGNING_KEY
@@ -182,7 +191,8 @@ remote one, while also adding private or third-party distributions.
 
 =head2 Configuration file
 
-B<mcpani> will search the following four places in order:
+Use C<--config> to name the configuration file. Without it, B<mcpani>
+will search the following four places in order:
 
 =over 4
 
@@ -273,6 +283,11 @@ Enable trace logging. This is from L<CPAN::Mini>
 
 =back
 
+=item C<--config>
+
+Use this configuration file instead of searching for one. This works
+with every command.
+
 =item C<-h>, C<-H>, C<--help>, C<--man>, C<-?>
 
 Output a help message and exit.
@@ -289,6 +304,11 @@ does both: it mirrors from the remote, then injects.
 =item C<-v>, C<--verbose>
 
 =back
+
+=item C<-l>, C<--local>
+
+Use this MiniCPAN instead of the one in the configuration file. This
+works with C<--inject>, C<--mirror>, C<--remove>, and C<--update>.
 
 =item C<--mirror>
 
@@ -326,6 +346,16 @@ The distribution stays in the MiniCPAN until the next C<--update>.
 =item C<-v>, C<--verbose>
 
 =back
+
+=item C<--repository>
+
+Use this repository instead of the one in the configuration file. This
+works with C<--add>, C<--inject>, C<--remove>, and C<--update>.
+
+	mcpani --add --repository /work/other --authorid SOMEAUTHOR --file Module-Name-0.01.tar.gz
+
+If C<--inject> suggests a C<--remove> command, add the same C<--config>,
+C<--local>, and C<--repository> to it.
 
 =item C<--update>
 
