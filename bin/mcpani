@@ -19,7 +19,7 @@ sub print_version {
 }
 
 sub chkactions {
-  for my $action ( qw(add update mirror inject) ) {
+  for my $action ( qw(add remove update mirror inject) ) {
     return 1 if ( $options{actionname} eq $action );
   }
   return 0;
@@ -57,6 +57,18 @@ sub add {
   }
   $mcpi->writelist;
 
+}
+
+sub remove {
+  my $mcpi = shift;
+
+  my %before = map { $_ => 1 } @{ $mcpi->readlist->{modulelist} || [] };
+  $mcpi->remove( file => $options{file} )->writelist;
+
+  if ( $options{verbose} ) {
+    print "Removed $options{file} from $mcpi->{config}{repository}\n";
+    print "Now using $_\n" for grep { ! $before{$_} } @{ $mcpi->{modulelist} };
+  }
 }
 
 sub update {
@@ -101,6 +113,7 @@ GetOptions(
   'r|remote=s'   => \$options{remote},
   'p|passive'    => \$ENV{FTP_PASSIVE},
   'add'          => sub { setsub( 'add', \&add ) },
+  'remove'       => sub { setsub( 'remove', \&remove ) },
   'update'       => sub { setsub( 'update', \&update ) },
   'mirror'       => sub { setsub( 'mirror', \&mirror ) },
   'inject'       => sub { setsub( 'inject', \&inject ) },
@@ -133,7 +146,7 @@ mcpani -- A command line tool to manage a CPAN Mini Mirror.
 
 =head1 SYNOPSIS
 
-mcpani [options] < --add | --update | --mirror | --inject >
+mcpani [options] < --add | --remove | --update | --mirror | --inject >
 
 Commands:
 
@@ -142,6 +155,9 @@ Commands:
           --authorid    Author ID of the module
           --modversion  Version number of the module
           --file        distribution module
+
+    --remove            Remove a distribution from the repository
+          --file        its path, as in the modulelist file
 
     --update            Update local CPAN mirror and inject modules
     --mirror            Update local CPAN mirror from remote
@@ -285,6 +301,27 @@ C<--mirror> uses
 =item C<-l>, C<--local>
 
 =item C<-r>, C<--remote>
+
+=item C<-v>, C<--verbose>
+
+=back
+
+=item C<--remove>
+
+Remove a distribution from the repository, so B<mcpani> stops injecting
+it. It's fine if the distribution file is already gone.
+
+	mcpani --remove --file S/SO/SOMEAUTHOR/Module-Name-0.01.tar.gz
+
+If other distributions in the repository have the same modules, B<mcpani>
+goes back to the highest version of each one. To get rid of a module
+completely, remove every distribution that has it.
+
+The distribution stays in the MiniCPAN until the next C<--update>.
+
+=over 4
+
+=item C<--file> the path of the distribution, as it is in F<modulelist>
 
 =item C<-v>, C<--verbose>
 

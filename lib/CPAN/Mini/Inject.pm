@@ -11,6 +11,7 @@ use Carp;
 use Compress::Zlib;
 use File::Basename;
 use File::Copy;
+use File::Find qw( find );
 use File::Path qw( make_path );
 use File::Spec;
 use File::Spec::Functions;
@@ -453,6 +454,114 @@ sub added_modules {
   return @{ $self->{added_modules} ||= [] };
 }
 
+=item C<remove>
+
+Remove a distribution from the repository. This takes its modules out of
+the module list and deletes the distribution file. It's fine if the file
+is already gone. Call C<writelist> to save the new module list.
+
+If other distributions in the repository have the same modules, C<remove>
+puts the highest version of each module back in the module list. To get
+rid of a module completely, remove every distribution that has it.
+
+The C<file> is the path under F<authors/id>, just as it is in
+F<modulelist>:
+
+	$mcpi->remove(
+		file => 'S/SO/SOMEAUTHOR/Module-Name-0.01.tar.gz'
+	)->writelist;
+
+This does not change what is already in the CPAN::Mini mirror, but the
+next C<update_mirror> will get a new index and clean up the distribution.
+
+=cut
+
+sub remove {
+  my $self    = shift;
+  my %options = @_;
+
+  my $optionchk = _optionchk( \%options, qw/file/ );
+
+  croak "$0: required option not specified: $optionchk" if $optionchk;
+  croak "$0: no repository configured"
+    unless $self->config->get( 'repository' );
+  croak sprintf "$0: cannot write to repository <%s>", $self->config->get( 'repository' )
+    unless -w $self->config->get( 'repository' );
+
+  $self->readlist unless exists( $self->{modulelist} );
+
+  my $file   = $options{file};
+  my $target = $self->config->get( 'repository' ) . '/authors/id/' . $file;
+
+  my ( @keep, @removed );
+  for my $modline ( @{ $self->{modulelist} || [] } ) {
+    my ( $module, undef, $modfile ) = split /\s+/, $modline;
+    if   ( $modfile eq $file ) { push @removed, $module }
+    else                       { push @keep,    $modline }
+  }
+
+  # don't let .. get to files outside of authors/id
+  my $exists = -f $target && ! grep { $_ eq '..' } split m{[\\/]}, $file;
+
+  croak "$0: <$file> is not in the repository"
+    unless $exists or @removed;
+
+  if ( $exists ) {
+    unlink $target or croak "$0: could not delete <$target>: $!";
+  }
+  $self->{modulelist} = [ @keep, $self->_find_in_repository( @removed ) ];
+
+  # An old timestamp makes the next update_mirror get a new index, which
+  # won't have the modules we removed.
+  my $index = catfile( $self->config->get( 'local' ), 'modules', _packages_file() );
+  if ( -e $index ) {
+    utime 0, 0, $index
+      or carp "$0: could not change the timestamp of <$index>: $!";
+  }
+
+  return $self;
+}
+
+# Get the modulelist lines for the highest version of each module in the
+# repository's distributions. The last one added wins a tie.
+sub _find_in_repository {
+  my ( $self, @modules ) = @_;
+
+  my $root = $self->_repo_file( qw(authors id) );
+  return unless @modules and -d $root;
+
+  my %mtime;
+  find( {
+    no_chdir => 1,
+    wanted   => sub {
+      $mtime{$_} = ( stat _ )[9] if /\.(?:tar\.\w+|tgz|tbz2?|zip)\z/ && -f $_;
+    },
+  }, $root );
+
+  my %best;
+  for my $path ( sort { $mtime{$b} <=> $mtime{$a} || $a cmp $b } keys %mtime ) {
+    my $packages = eval { Dist::Metadata->new( file => $path )->package_versions };
+    unless ( $packages ) {
+      carp "$0: cannot read <$path>; not looking for modules in it: $@";
+      next;
+    }
+
+    for my $module ( grep { exists $packages->{$_} } @modules ) {
+      my $declared = $packages->{$module} // 'undef';
+      my $version  = eval { version->parse( $declared ) } || version->parse( 0 );
+      next if $best{$module} and $version <= $best{$module}{version};
+
+      my $file = join '/', File::Spec->splitdir( File::Spec->abs2rel( $path, $root ) );
+      $best{$module} = {
+        version => $version,
+        line    => _fmtmodule( $module, $file, $declared ),
+      };
+    }
+  }
+
+  return map { $best{$_}{line} } sort keys %best;
+}
+
 =item C<inject>
 
 Insert modules from the repository into the local CPAN::Mini mirror. inject
@@ -480,6 +589,7 @@ sub inject {
   my %already_injected;
   my @present;
   my %report;
+  my %missing;
   for my $modline ( @{ $self->{modulelist} } ) {
     my ( $module, $version, $file ) = split( /\s+/, $modline );
 
@@ -488,7 +598,7 @@ sub inject {
     my $source
      = $self->config->get( 'repository' ) . '/authors/id/' . $file;
     unless ( -e $source ) {
-      carp sprintf "$0: <%s> does not exist; not injecting <%s>\n", $source, $module;
+      push @{ $missing{$file} }, $module;
       next;
     }
     push @present, $modline;
@@ -508,6 +618,12 @@ sub inject {
      or croak sprintf "$0: copy failed while injecting <%s> to <%s>: $!", $source, $tdir;
 
     $self->_updperms( $target );
+  }
+
+  for my $file ( sort keys %missing ) {
+    carp sprintf "$0: %s is not in the repository; not injecting %s\n"
+      . "To stop this warning: mcpani --remove --file %s\n",
+      $file, join( ', ', @{ $missing{$file} } ), $file;
   }
 
   # if verbose report target file and the modules it contains

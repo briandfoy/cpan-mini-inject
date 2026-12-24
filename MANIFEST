@@ -43,6 +43,7 @@ t/pod-coverage.t
 t/pod.t
 t/private.t
 t/readlist.t
+t/remove.t
 t/testremote.t
 t/update_mirror.t
 t/writelist.t

@@ -77,6 +77,7 @@ my %WriteMakefile = (
 		},
 
 	'TEST_REQUIRES' => {
+		'Archive::Tar'          => '0',
 		'HTTP::Daemon'          => '0',
 		'Net::EmptyPort'        => '0',
 		'Test::More'            => '1',
@@ -91,6 +92,7 @@ my %WriteMakefile = (
 		'Dist::Metadata'            => '0.921',
 		'File::Basename'            => '0',
 		'File::Copy'                => '0',
+		'File::Find'                => '0',
 		'File::Path'                => '2.07',
 		'File::Slurp'               => '0',
 		'File::Spec::Functions'     => '0',

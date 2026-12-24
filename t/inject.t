@@ -295,7 +295,10 @@ subtest 'missing distribution' => sub {
 	my @warnings;
 	local $SIG{__WARN__} = sub { push @warnings, @_ };
 	ok eval { $mcpi->inject }, 'inject finishes' or diag $@;
-	is scalar( grep { /\Q$missing\E> does not exist/ } @warnings ), 2, 'warned about both of its modules';
+	my @missing = grep { /\Q$missing\E is not in the repository/ } @warnings;
+	is scalar( @missing ), 1, 'warned once about the distribution';
+	like $missing[0], qr/not injecting \S+, \S+$/m, 'warning has both of its modules';
+	like $missing[0], qr{mcpani --remove --file R/RW/RWSTAUNER/\Q$missing\E$}m, 'warning has the command to remove it';
 
 	my @packages = map { (split)[0] } @{ $mcpi->_readpkgs };
 	is_deeply \@packages, ['CPAN::Mini'], 'only the other module is in the index';
