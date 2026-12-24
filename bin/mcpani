@@ -300,6 +300,14 @@ Output the version of B<mcpani> and exit.
 
 =back
 
+=head2 Repairing a MiniCPAN
+
+If the MiniCPAN has missing or damaged files, or a bad index, delete its
+F<modules> directory and any damaged files, then run C<mcpani --update>.
+That gets the CPAN files from the remote, then injects your own
+distributions from the repository again. It removes anything else, so
+first make sure that the repository has all of your distributions.
+
 =head1 AUTHOR
 
 Shawn Sorichetti C<< <ssoriche@coloredblocks.net> >>
