@@ -500,8 +500,9 @@ sub remove {
     else                       { push @keep,    $modline }
   }
 
-  # don't let .. get to files outside of authors/id
-  my $exists = -f $target && ! grep { $_ eq '..' } split m{[\\/]}, $file;
+  # -e would accept other ways to write the path, which would delete the
+  # file but not match anything in the modulelist
+  my $exists = exists $self->_repository_files->{$file};
 
   croak "$0: <$file> is not in the repository"
     unless $exists or @removed;
@@ -522,24 +523,41 @@ sub remove {
   return $self;
 }
 
+# The files under authors/id in the repository, written as they are in the
+# modulelist, and their timestamps.
+sub _repository_files {
+  my $self = shift;
+
+  my $root = $self->_repo_file( qw(authors id) );
+  return {} unless -d $root;
+
+  my %files;
+  find( {
+    no_chdir => 1,
+    wanted   => sub {
+      return unless -f $_;
+      my $mtime = ( stat _ )[9];
+      $files{ join '/', File::Spec->splitdir( File::Spec->abs2rel( $_, $root ) ) } = $mtime;
+    },
+  }, $root );
+
+  return \%files;
+}
+
 # Get the modulelist lines for the highest version of each module in the
 # repository's distributions. The last one added wins a tie.
 sub _find_in_repository {
   my ( $self, @modules ) = @_;
 
-  my $root = $self->_repo_file( qw(authors id) );
-  return unless @modules and -d $root;
+  return unless @modules;
 
-  my %mtime;
-  find( {
-    no_chdir => 1,
-    wanted   => sub {
-      $mtime{$_} = ( stat _ )[9] if /\.(?:tar\.\w+|tgz|tbz2?|zip)\z/ && -f $_;
-    },
-  }, $root );
+  my $mtime = $self->_repository_files;
+  my @files = sort { $mtime->{$b} <=> $mtime->{$a} || $a cmp $b }
+    grep { /\.(?:tar\.\w+|tgz|tbz2?|zip)\z/ } keys %$mtime;
 
   my %best;
-  for my $path ( sort { $mtime{$b} <=> $mtime{$a} || $a cmp $b } keys %mtime ) {
+  for my $file ( @files ) {
+    my $path     = $self->_repo_file( qw(authors id), split m{/}, $file );
     my $packages = eval { Dist::Metadata->new( file => $path )->package_versions };
     unless ( $packages ) {
       carp "$0: cannot read <$path>; not looking for modules in it: $@";
@@ -551,7 +569,6 @@ sub _find_in_repository {
       my $version  = eval { version->parse( $declared ) } || version->parse( 0 );
       next if $best{$module} and $version <= $best{$module}{version};
 
-      my $file = join '/', File::Spec->splitdir( File::Spec->abs2rel( $path, $root ) );
       $best{$module} = {
         version => $version,
         line    => _fmtmodule( $module, $file, $declared ),

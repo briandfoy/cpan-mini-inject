@@ -174,6 +174,10 @@ subtest 'bad files' => sub {
 		[ 'only the name',       'CPAN-Mini-0.17.tar.gz',    qr/is not in the repository/ ],
 		[ 'a directory',         'R/RJ/RJBS',                qr/is not in the repository/ ],
 		[ 'outside authors/id',  '../../modulelist',         qr/is not in the repository/ ],
+		[ 'starts with ./',      "./$dist",                  qr/is not in the repository/ ],
+		[ 'doubled slash',       $dist =~ s{/}{//}r,         qr/is not in the repository/ ],
+		[ 'goes up and back',    $dist =~ s{/}{/../R/}r,     qr/is not in the repository/ ],
+		[ 'wrong case',          lc $dist,                   qr/is not in the repository/ ],
 		);
 	foreach my $row ( @table ) {
 		my( $label, $file, $error ) = @$row;
